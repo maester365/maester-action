@@ -12,6 +12,11 @@ on:
 permissions:
   contents: write
 
+# One run at a time, so each run's newest-release check sees the tags of the runs before it.
+concurrency:
+  group: copy-tags
+  cancel-in-progress: false
+
 jobs:
   copy-tags:
     runs-on: ubuntu-latest
