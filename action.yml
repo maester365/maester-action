@@ -52,9 +52,9 @@ inputs:
     required: false
     default: "latest"
   maester_major_version:
-    description: "The Maester major version to run: '2' (default) or '3'. Set to '3' to opt in to Maester 3.0, see https://maester.dev/docs/upgrading-from-2x. An exact maester_version must belong to this major version ('2' also accepts exact 1.x versions)."
+    description: "The Maester major version to run: '3' (default) or '2'. Set to '2' to stay on Maester 2.x, see https://maester.dev/docs/upgrading-from-2x. An exact maester_version must belong to this major version ('2' also accepts exact 1.x versions)."
     required: false
-    default: "2"
+    default: "3"
 
   skip_builtin_tests:
     description: "Maester 3 only. Run only the custom tests in the repository (Invoke-Maester -SkipBuiltIn)."

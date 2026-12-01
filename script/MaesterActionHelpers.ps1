@@ -56,7 +56,7 @@ function Get-MaesterMajorVersion {
 
     $value = $MajorVersion.Trim()
     if ([string]::IsNullOrEmpty($value)) {
-        $value = '2'
+        $value = '3'
     }
 
     $major = 0

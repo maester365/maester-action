@@ -9,8 +9,8 @@ BeforeAll {
 }
 
 Describe 'Get-MaesterMajorVersion' {
-    It 'defaults to 2 when empty' {
-        Get-MaesterMajorVersion -MajorVersion '' | Should -Be 2
+    It 'defaults to 3 when empty' {
+        Get-MaesterMajorVersion -MajorVersion '' | Should -Be 3
     }
     It 'accepts <_>' -ForEach '2', '3', ' 3 ' {
         Get-MaesterMajorVersion -MajorVersion $_ | Should -Be ([int]$_.Trim())
@@ -21,7 +21,7 @@ Describe 'Get-MaesterMajorVersion' {
 }
 
 Describe 'Resolve-MaesterVersion' {
-    Context 'major version 2 (default)' {
+    Context 'major version 2' {
         It 'latest resolves to the newest 2.x stable release, not 3.0' {
             (Resolve-MaesterVersion -MaesterVersion 'latest' -MajorVersion 2 -AvailableVersions $Gallery).Version | Should -Be '2.2.0'
         }
@@ -45,7 +45,7 @@ Describe 'Resolve-MaesterVersion' {
         }
     }
 
-    Context 'major version 3 (opt-in)' {
+    Context 'major version 3 (default)' {
         It 'latest resolves to the newest 3.x stable release' {
             (Resolve-MaesterVersion -MaesterVersion 'latest' -MajorVersion 3 -AvailableVersions $Gallery).Version | Should -Be '3.0.0'
         }

@@ -25,9 +25,15 @@ permissions:
 jobs:
   test-matrix:
     strategy:
+      fail-fast: false
       matrix:
+        major: ["3"]
         maester: ["latest", "preview"]
-    name: "Maester 🔥 ${{ matrix.maester }}"
+        include:
+          # Keep one Maester 2.x run while v2 of the action still supports it.
+          - major: "2"
+            maester: "latest"
+    name: "Maester 🔥 ${{ matrix.major }}.x ${{ matrix.maester }}"
     runs-on: ubuntu-latest
 
     steps:
@@ -58,13 +64,14 @@ jobs:
         with:
           client_id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant_id: ${{ secrets.AZURE_TENANT_ID }}
-          include_public_tests: true
+          include_public_tests: ${{ matrix.major == '2' && 'true' || '' }}
           include_private_tests: false
           include_exchange: false
           include_teams: false
           step_summary: ${{ matrix.maester == 'preview'}}
           artifact_upload: true
           maester_version: ${{ matrix.maester }}
+          maester_major_version: ${{ matrix.major }}
           disable_telemetry: true
       
       - name: Output results 📃

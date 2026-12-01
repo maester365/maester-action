@@ -28,6 +28,10 @@ jobs:
           # Extract the major version from the tag
           MAJOR_VERSION=$(echo "${GITHUB_REF##*/}" | cut -d '.' -f 1)
 
+          # An annotated tag needs a committer identity, which the runner does not have.
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
           # Create a new tag with the major version
           git tag -fa "${MAJOR_VERSION}" -m "Tagging major version ${MAJOR_VERSION}"
           # Push the new (or updated) tag to the repository

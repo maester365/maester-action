@@ -51,8 +51,8 @@
     [Parameter(Mandatory = $false, HelpMessage = 'Maester version to install, options: latest, preview, or specific version')]
     [string]$MaesterVersion = '',
 
-    [Parameter(Mandatory = $false, HelpMessage = "The Maester major version to run: '2' (default) or '3'. latest and preview resolve within this major version.")]
-    [string]$MaesterMajorVersion = '2',
+    [Parameter(Mandatory = $false, HelpMessage = "The Maester major version to run: '3' (default) or '2'. latest and preview resolve within this major version.")]
+    [string]$MaesterMajorVersion = '3',
 
     [Parameter(Mandatory = $false, HelpMessage = 'Maester 3 only. Run only the custom tests (Invoke-Maester -SkipBuiltIn).')]
     [bool]$SkipBuiltInTests = $false,
