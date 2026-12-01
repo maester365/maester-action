@@ -143,6 +143,11 @@ release does **not** keep you on Maester 2: v1 installs the newest Maester relea
 which is Maester 3.x since 30 November 2026, without the Maester 3 handling in v2. On v1, only an exact
 `maester_version` such as `2.3.0` stays on Maester 2.
 
+To upgrade, change `uses:` to `maester365/maester-action@v2`. If you use
+[Dependabot version updates](https://docs.github.com/code-security/dependabot/working-with-dependabot/keeping-your-actions-up-to-date-with-dependabot)
+for GitHub Actions, it opens that change as a pull request. Workflows on `@main` move to Maester 3 with v2.0.0;
+switch them to `@v2` so a future major version does not reach them unannounced.
+
 > [!IMPORTANT]
 > An exact Maester 2 pin such as `maester_version: 2.3.0` now fails with an error unless you also set
 > `maester_major_version: "2"`. The Maester 3 inputs (`skip_builtin_tests`, `test_ids`, `exclude_test_ids`,
