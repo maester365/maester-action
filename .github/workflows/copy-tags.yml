@@ -34,32 +34,32 @@ jobs:
           TAG="${GITHUB_REF##*/}"
           MAJOR_VERSION=$(echo "${TAG}" | cut -d '.' -f 1)
 
-          # Only the newest stable release of a major version moves its major tag, so a
-          # prerelease (v2.1.0-rc.1) or a re-run for an older release never moves v2 backward.
-          if [[ "${TAG}" == *-* ]]; then
-            echo "${TAG} is a prerelease; ${MAJOR_VERSION} is not moved."
-            exit 0
-          fi
+          # Every run, whatever tag started it, points the major tag at the newest stable release
+          # of that major version. A prerelease (v2.1.0-rc.1), a re-run for an older release or a
+          # run that replaced a pending one therefore never leaves v2 on the wrong release.
           NEWEST=$(git ls-remote --tags --refs origin "refs/tags/${MAJOR_VERSION}.*.*" \
             | sed 's|.*refs/tags/||' | grep -v -- '-' | sort -V | tail -n 1)
-          if [[ "${NEWEST}" != "${TAG}" ]]; then
-            echo "${TAG} is not the newest ${MAJOR_VERSION} release (${NEWEST}); ${MAJOR_VERSION} is not moved."
+          if [[ -z "${NEWEST}" ]]; then
+            echo "No stable ${MAJOR_VERSION} release yet; ${MAJOR_VERSION} is not moved."
             exit 0
           fi
+          git fetch --force --depth=1 origin "refs/tags/${NEWEST}:refs/tags/${NEWEST}"
+          echo "Pointing ${MAJOR_VERSION} at ${NEWEST} (triggered by ${TAG})."
 
           # An annotated tag needs a committer identity, which the runner does not have.
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           # Create a new tag with the major version
-          git tag -fa "${MAJOR_VERSION}" -m "Tagging major version ${MAJOR_VERSION}"
+          git tag -fa "${MAJOR_VERSION}" "${NEWEST}^{commit}" -m "Tagging major version ${MAJOR_VERSION} at ${NEWEST}"
           # Push the new (or updated) tag to the repository
           git push -f origin "${MAJOR_VERSION}"
           echo "new_tag=${MAJOR_VERSION}" >> $GITHUB_OUTPUT
+          echo "release=${NEWEST}" >> $GITHUB_OUTPUT
       
       - name: 📝 Write summary
         run: |
           echo "## Created or updated major tag" >> $GITHUB_STEP_SUMMARY
           echo "- Tag: \`${{ steps.create-major-tag.outputs.new_tag }}\`" >> $GITHUB_STEP_SUMMARY
-          echo "- Commit: \`${{ github.sha }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- Release: \`${{ steps.create-major-tag.outputs.release }}\`" >> $GITHUB_STEP_SUMMARY
           echo "- Repository: \`${{ github.repository }}\`" >> $GITHUB_STEP_SUMMARY
