@@ -34,7 +34,7 @@ Check out the [Maester documentation](https://maester.dev/) for more information
 | `include_tags`                | A list of tags to include in the test run (comma-separated).                                   | ❌       |                             |
 | `exclude_tags`                | A list of tags to exclude from the test run (comma-separated).                                 | ❌       |                             |
 | `maester_version`             | The version of Maester PowerShell to use (`latest`, `preview`, or specific version). `latest` and `preview` resolve to the newest release within `maester_major_version`. | ❌       | `latest`                    |
-| `maester_major_version`       | The Maester major version to run: `2` or `3`. Set to `3` to opt in to Maester 3.0, see [Upgrading to Maester 3.0](#upgrading-to-maester-30). An exact `maester_version` must belong to this major version (`2` also accepts exact 1.x versions). | ❌       | `2`                         |
+| `maester_major_version`       | The Maester major version to run: `3` or `2`. Set to `2` to stay on Maester 2.x, see [Upgrading to Maester 3.0](#upgrading-to-maester-30). An exact `maester_version` must belong to this major version (`2` also accepts exact 1.x versions). | ❌       | `3`                         |
 | `skip_builtin_tests`          | Maester 3 only. Run only the custom tests in the repository (`Invoke-Maester -SkipBuiltIn`).    | ❌       | `false`                     |
 | `install_pester`              | Maester 3 only. Always install Pester 5.7.1 or later. By default it is installed only when the repository contains `*.Tests.ps1` files. | ❌       | `false`                     |
 | `test_ids`                    | Maester 3 only. Test IDs to run, comma-separated, `*` wildcards allowed (`-TestId`).            | ❌       |                             |
@@ -99,17 +99,18 @@ jobs:
     steps:
       - name: Run Maester 🔥
         id: maester
-        # Set the action version to a specific version, to keep using that exact version.
-        # Or even better set it to a specific commit SHA to be sure nothing breaks unexpectedly.
-        uses: maester365/maester-action@main
+        # v2 always points at the newest 2.x release of this action. Pin an exact release (v2.0.0)
+        # or, better still, a commit SHA to be sure nothing changes unexpectedly.
+        uses: maester365/maester-action@v2
         with:
           tenant_id: ${{ secrets.AZURE_TENANT_ID }}
           client_id: ${{ secrets.AZURE_CLIENT_ID }}
-          include_public_tests: true
+          # The repository only holds this workflow file, so there is nothing to check out.
+          # Leave this out (default 'true') if the repository has a maester-config.json or custom tests.
           include_private_tests: false
           include_exchange: false
           include_teams: false
-          # Set a specific version of the powershell module here or 'latest' or 'preview'
+          # 'latest' (newest 3.x release), 'preview', or an exact 3.x version
           # check out https://www.powershellgallery.com/packages/Maester/
           maester_version: latest
           disable_telemetry: false
@@ -128,26 +129,39 @@ jobs:
 
 ## Upgrading to Maester 3.0
 
-Maester 3.0 runs the built-in tests from inside the module and no longer depends on Pester. This action keeps
-running **Maester 2.x** until you opt in: `maester_version: latest` and `preview` resolve to the newest 2.x release
-while `maester_major_version` is `2` (the default), even after 3.0 is published. Nothing changes until you set
-`maester_major_version: "3"`.
+Maester 3.0 runs the built-in tests from inside the module and no longer depends on Pester. Version 2 of this
+action runs **Maester 3** by default (`maester_major_version` defaults to `3`).
 
-> [!NOTE]
-> A later major version of this action will default to Maester 3 once 3.0 is generally available. Pipelines
-> pinned to a 1.x release of the action (for example `maester365/maester-action@v1.2.0`) or to a commit SHA keep
-> running Maester 2.x. Pipelines that use `@main` get the new default when it ships; set
-> `maester_major_version: "2"` now to stay on Maester 2.x.
+| Action version | Default Maester version |
+|----------------|-------------------------|
+| `@v2`, `@v2.x.x` | Maester 3.x |
+| `@v1.2.0` and older | Newest Maester release, so Maester 3.x with `maester_version: latest` (v1 has no Maester 3 support) |
+| `@main` | Maester 3.x since v2.0.0 |
+
+To stay on Maester 2.x, use v2 of the action with `maester_major_version: "2"`. Pinning the action to a 1.x
+release does **not** keep you on Maester 2: v1 installs the newest Maester release for `maester_version: latest`,
+which is Maester 3.x since 30 November 2026, without the Maester 3 handling in v2. On v1, only an exact
+`maester_version` such as `2.3.0` stays on Maester 2.
+
+To upgrade, change `uses:` to `maester365/maester-action@v2`. If you use
+[Dependabot version updates](https://docs.github.com/code-security/dependabot/working-with-dependabot/keeping-your-actions-up-to-date-with-dependabot)
+for GitHub Actions, it opens that change as a pull request. Workflows on `@main` move to Maester 3 with v2.0.0;
+switch them to `@v2` so a future major version does not reach them unannounced.
+
+> [!IMPORTANT]
+> An exact Maester 2 pin such as `maester_version: 2.3.0` now fails with an error unless you also set
+> `maester_major_version: "2"`. The Maester 3 inputs (`skip_builtin_tests`, `test_ids`, `exclude_test_ids`,
+> `config_path`, `install_pester`) still need Maester 3.
 
 On Maester 3 your repository only needs the workflow file. You no longer need a copy of
 [maester-tests](https://github.com/maester365/maester-tests) or `Install-MaesterTests`: the built-in tests ship in
 the module. Add a `maester-config.json` or a `custom/` folder only if you want them.
 
-Before:
+Before (action v1, Maester 2):
 
 ```yaml
       - name: Run Maester 🔥
-        uses: maester365/maester-action@main
+        uses: maester365/maester-action@v1.2.0
         with:
           tenant_id: ${{ secrets.AZURE_TENANT_ID }}
           client_id: ${{ secrets.AZURE_CLIENT_ID }}
@@ -155,15 +169,14 @@ Before:
           maester_version: latest
 ```
 
-After:
+After (action v2, Maester 3):
 
 ```yaml
       - name: Run Maester 🔥
-        uses: maester365/maester-action@main
+        uses: maester365/maester-action@v2
         with:
           tenant_id: ${{ secrets.AZURE_TENANT_ID }}
           client_id: ${{ secrets.AZURE_CLIENT_ID }}
-          maester_major_version: "3"  # opt in to Maester 3.x
           maester_version: latest     # newest 3.x release (or 'preview', or an exact 3.x version)
           # The repository only holds this workflow file, so there is nothing to check out.
           # Leave this out (default 'true') if the repository has a maester-config.json or custom tests.

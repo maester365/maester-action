@@ -12,6 +12,11 @@ on:
 permissions:
   contents: write
 
+# One run at a time, so each run's newest-release check sees the tags of the runs before it.
+concurrency:
+  group: copy-tags
+  cancel-in-progress: false
+
 jobs:
   copy-tags:
     runs-on: ubuntu-latest
@@ -22,21 +27,28 @@ jobs:
           fetch-depth: 1
           fetch-tags: true
 
-      - name: ✅ Create major tag
-        id: create-major-tag
+      - name: ✅ Update major tags
         run: |
-          # Extract the major version from the tag
-          MAJOR_VERSION=$(echo "${GITHUB_REF##*/}" | cut -d '.' -f 1)
+          # Every run, whatever tag started it, points each major tag (v1, v2, ...) at the newest
+          # stable release of that major version. A prerelease (v2.1.0-rc.1), a re-run for an older
+          # release or a run that replaced a pending one (of any major) therefore never leaves a
+          # major tag on the wrong release.
+          STABLE=$(git ls-remote --tags --refs origin 'refs/tags/v*.*.*' \
+            | sed 's|.*refs/tags/||' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V)
+          if [[ -z "${STABLE}" ]]; then
+            echo "No stable release yet; no major tag is moved."
+            exit 0
+          fi
 
-          # Create a new tag with the major version
-          git tag -fa "${MAJOR_VERSION}" -m "Tagging major version ${MAJOR_VERSION}"
-          # Push the new (or updated) tag to the repository
-          git push -f origin "${MAJOR_VERSION}"
-          echo "new_tag=${MAJOR_VERSION}" >> $GITHUB_OUTPUT
-      
-      - name: 📝 Write summary
-        run: |
-          echo "## Created or updated major tag" >> $GITHUB_STEP_SUMMARY
-          echo "- Tag: \`${{ steps.create-major-tag.outputs.new_tag }}\`" >> $GITHUB_STEP_SUMMARY
-          echo "- Commit: \`${{ github.sha }}\`" >> $GITHUB_STEP_SUMMARY
-          echo "- Repository: \`${{ github.repository }}\`" >> $GITHUB_STEP_SUMMARY
+          # An annotated tag needs a committer identity, which the runner does not have.
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          echo "## Major tags (triggered by ${GITHUB_REF##*/})" >> "$GITHUB_STEP_SUMMARY"
+          for MAJOR_VERSION in $(echo "${STABLE}" | cut -d '.' -f 1 | sort -u); do
+            NEWEST=$(echo "${STABLE}" | grep "^${MAJOR_VERSION}\." | tail -n 1)
+            git fetch --force --depth=1 origin "refs/tags/${NEWEST}:refs/tags/${NEWEST}"
+            git tag -fa "${MAJOR_VERSION}" "${NEWEST}^{commit}" -m "Tagging major version ${MAJOR_VERSION} at ${NEWEST}"
+            git push -f origin "refs/tags/${MAJOR_VERSION}"
+            echo "- \`${MAJOR_VERSION}\` → \`${NEWEST}\`" >> "$GITHUB_STEP_SUMMARY"
+          done
