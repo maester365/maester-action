@@ -135,11 +135,13 @@ action runs **Maester 3** by default (`maester_major_version` defaults to `3`).
 | Action version | Default Maester version |
 |----------------|-------------------------|
 | `@v2`, `@v2.x.x` | Maester 3.x |
-| `@v1.2.0` and older | Maester 2.x (no Maester 3 support) |
+| `@v1.2.0` and older | Newest Maester release, so Maester 3.x with `maester_version: latest` (v1 has no Maester 3 support) |
 | `@main` | Maester 3.x since v2.0.0 |
 
-To stay on Maester 2.x with v2 of the action, set `maester_major_version: "2"`. Pipelines pinned to a 1.x release
-of the action or to an older commit SHA keep running Maester 2.x until you change the pin.
+To stay on Maester 2.x, use v2 of the action with `maester_major_version: "2"`. Pinning the action to a 1.x
+release does **not** keep you on Maester 2: v1 installs the newest Maester release for `maester_version: latest`,
+which is Maester 3.x since 30 November 2026, without the Maester 3 handling in v2. On v1, only an exact
+`maester_version` such as `2.3.0` stays on Maester 2.
 
 > [!IMPORTANT]
 > An exact Maester 2 pin such as `maester_version: 2.3.0` now fails with an error unless you also set

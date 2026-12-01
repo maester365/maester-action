@@ -157,14 +157,14 @@ runs:
       run: echo "NOW=$(date +'%Y-%m-%d-T%H%M%S')" >> $GITHUB_ENV
     
     - name: ❌ Log error message
-      if: ${{ inputs.maester_major_version != '3' && inputs.include_public_tests != 'true' && inputs.include_public_tests != '' && inputs.include_private_tests != 'true' }}
+      if: ${{ inputs.maester_major_version == '2' && inputs.include_public_tests != 'true' && inputs.include_public_tests != '' && inputs.include_private_tests != 'true' }}
       run: |
         echo "::error title=No tests to run::Please set 'include_public_tests' or 'include_private_tests' to 'true'."
         exit 1
       shell: bash
 
     - name: ❌ Log error message
-      if: ${{ inputs.maester_major_version == '3' && inputs.skip_builtin_tests == 'true' && inputs.include_private_tests != 'true' }}
+      if: ${{ inputs.maester_major_version != '2' && inputs.skip_builtin_tests == 'true' && inputs.include_private_tests != 'true' }}
       run: |
         echo "::error title=No tests to run::'skip_builtin_tests' runs only the custom tests, so 'include_private_tests' must be 'true'."
         exit 1

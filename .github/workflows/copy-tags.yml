@@ -26,7 +26,21 @@ jobs:
         id: create-major-tag
         run: |
           # Extract the major version from the tag
-          MAJOR_VERSION=$(echo "${GITHUB_REF##*/}" | cut -d '.' -f 1)
+          TAG="${GITHUB_REF##*/}"
+          MAJOR_VERSION=$(echo "${TAG}" | cut -d '.' -f 1)
+
+          # Only the newest stable release of a major version moves its major tag, so a
+          # prerelease (v2.1.0-rc.1) or a re-run for an older release never moves v2 backward.
+          if [[ "${TAG}" == *-* ]]; then
+            echo "${TAG} is a prerelease; ${MAJOR_VERSION} is not moved."
+            exit 0
+          fi
+          NEWEST=$(git ls-remote --tags --refs origin "refs/tags/${MAJOR_VERSION}.*.*" \
+            | sed 's|.*refs/tags/||' | grep -v -- '-' | sort -V | tail -n 1)
+          if [[ "${NEWEST}" != "${TAG}" ]]; then
+            echo "${TAG} is not the newest ${MAJOR_VERSION} release (${NEWEST}); ${MAJOR_VERSION} is not moved."
+            exit 0
+          fi
 
           # An annotated tag needs a committer identity, which the runner does not have.
           git config user.name "github-actions[bot]"
