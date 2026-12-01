@@ -45,10 +45,27 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           echo "## Major tags (triggered by ${GITHUB_REF##*/})" >> "$GITHUB_STEP_SUMMARY"
+          FAILED=0
           for MAJOR_VERSION in $(echo "${STABLE}" | cut -d '.' -f 1 | sort -u); do
             NEWEST=$(echo "${STABLE}" | grep "^${MAJOR_VERSION}\." | tail -n 1)
+            # ls-remote lists the peeled commit (^{}) for annotated tags; compare commits.
+            TARGET=$(git ls-remote --tags origin | grep -E "refs/tags/${NEWEST}(\^\{\})?$" | sort -k2 | tail -n 1 | cut -f 1 || true)
+            CURRENT=$(git ls-remote --tags origin | grep -E "refs/tags/${MAJOR_VERSION}(\^\{\})?$" | sort -k2 | tail -n 1 | cut -f 1 || true)
+            if [[ -n "${CURRENT}" && "${CURRENT}" == "${TARGET}" ]]; then
+              echo "- \`${MAJOR_VERSION}\` already at \`${NEWEST}\`" >> "$GITHUB_STEP_SUMMARY"
+              continue
+            fi
             git fetch --force --depth=1 origin "refs/tags/${NEWEST}:refs/tags/${NEWEST}"
             git tag -fa "${MAJOR_VERSION}" "${NEWEST}^{commit}" -m "Tagging major version ${MAJOR_VERSION} at ${NEWEST}"
-            git push -f origin "refs/tags/${MAJOR_VERSION}"
-            echo "- \`${MAJOR_VERSION}\` → \`${NEWEST}\`" >> "$GITHUB_STEP_SUMMARY"
+            # GITHUB_TOKEN cannot push a ref to a commit whose workflow files differ from the default
+            # branch (it has no 'workflows' permission), so an older major can be refused. Report it
+            # and carry on with the other majors.
+            if git push -f origin "refs/tags/${MAJOR_VERSION}"; then
+              echo "- \`${MAJOR_VERSION}\` → \`${NEWEST}\`" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::error title=${MAJOR_VERSION} not moved::Could not move ${MAJOR_VERSION} to ${NEWEST}. Push it by hand: git tag -f ${MAJOR_VERSION} ${NEWEST} && git push -f origin ${MAJOR_VERSION}"
+              echo "- \`${MAJOR_VERSION}\` NOT moved to \`${NEWEST}\` (push refused)" >> "$GITHUB_STEP_SUMMARY"
+              FAILED=1
+            fi
           done
+          exit "${FAILED}"
