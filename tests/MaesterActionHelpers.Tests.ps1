@@ -104,3 +104,31 @@ Describe 'Test-MaesterUsesTestPath' {
         Test-MaesterUsesTestPath -MajorVersion 3 -IncludePrivateTests $false | Should -BeFalse
     }
 }
+
+Describe 'Copy-MaesterPreviousResult' {
+    BeforeEach {
+        $script:source = Join-Path -Path $TestDrive -ChildPath ([guid]::NewGuid())
+        $script:output = Join-Path -Path $TestDrive -ChildPath ([guid]::NewGuid())
+    }
+    It 'returns nothing when no folder was downloaded' {
+        Copy-MaesterPreviousResult -SourcePath '' -OutputFolder $output | Should -BeNullOrEmpty
+        Copy-MaesterPreviousResult -SourcePath $source -OutputFolder $output | Should -BeNullOrEmpty
+        Test-Path -LiteralPath $output | Should -BeFalse
+    }
+    It 'copies each job''s test-results.json as TestResults-previous-<n>.json' {
+        foreach ($job in 'maester-test-results-latest-a', 'maester-test-results-latest-b') {
+            New-Item -Path (Join-Path $source $job) -ItemType Directory -Force | Out-Null
+            Set-Content -Path (Join-Path $source $job 'test-results.json') -Value "{`"Job`":`"$job`"}"
+            Set-Content -Path (Join-Path $source $job 'test-results-affected-objects.json') -Value '{}'
+        }
+        $copied = @(Copy-MaesterPreviousResult -SourcePath $source -OutputFolder $output)
+        $copied | Split-Path -Leaf | Should -Be @('TestResults-previous-1.json', 'TestResults-previous-2.json')
+        (Get-Content -Raw -LiteralPath $copied[0]) | Should -Match 'latest-a'
+        @(Get-ChildItem -LiteralPath $output -File).Count | Should -Be 2
+    }
+    It 'returns nothing when the artifact has no test-results.json' {
+        New-Item -Path $source -ItemType Directory -Force | Out-Null
+        Set-Content -Path (Join-Path $source 'test-results.html') -Value '<html/>'
+        Copy-MaesterPreviousResult -SourcePath $source -OutputFolder $output | Should -BeNullOrEmpty
+    }
+}

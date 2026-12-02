@@ -16,6 +16,7 @@ Check out the [Maester documentation](https://maester.dev/) for more information
 - Customizable test runs with include/exclude tags.
 - Detailed test results with optional email and Teams notifications.
 - Uploads test results as GitHub Action artifacts.
+- Shows the changes since the last run in the report (Maester 3; needs `actions: read`).
 - Supports telemetry control for privacy-conscious workflows.
 
 ## 📦 Inputs
@@ -43,6 +44,7 @@ Check out the [Maester documentation](https://maester.dev/) for more information
 | `pester_verbosity`            | Pester verbosity level (`None`, `Normal`, `Detailed`, `Diagnostic`).                           | ❌       | `None`                      |
 | `step_summary`                | Level of detail in the GitHub Actions step summary: `Full` (complete report), `Summary` (counts + per-test pass/fail list), `Table` (counts only), or `false` to disable. Legacy `true` maps to `Full`. | ❌       | `Table`                      |
 | `artifact_upload`             | Upload test results as GitHub Action artifacts.                                                | ❌       | `true`                      |
+| `include_previous_results`    | Maester 3 only. Download this workflow's last results so the report shows the changes since the last run. Needs the `actions: read` permission. | ❌       | `true`                      |
 | `artifact_upload_html`        | Upload the self-contained HTML report as a separate artifact and add a link to it in the step summary (served with an HTML mime type so it renders in the browser). | ❌       | `false`                     |
 | `disable_telemetry`           | Disable telemetry logging.                                                                     | ❌       | `false`                     |
 | `mail_recipients`             | A list of email addresses to send the test results to (comma-separated).                       | ❌       |                             |
@@ -90,6 +92,7 @@ permissions:
       id-token: write
       contents: read
       checks: write
+      actions: read # Read the last run's results for "Changes since last run"
 
 jobs:
   test:

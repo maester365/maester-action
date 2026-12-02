@@ -8,6 +8,9 @@
     [Parameter(Mandatory = $true, HelpMessage = 'The path for the files and pester tests')]
     [string]$Path,
 
+    [Parameter(Mandatory = $false, HelpMessage = "Maester 3 only. The folder the last run's results were downloaded to, for the report's changes since the last run.")]
+    [string]$PreviousResultsPath = '',
+
     [Parameter(Mandatory = $false, HelpMessage = "Maester 2 only. 'true' or empty installs the public tests into public-tests, 'false' skips them. Ignored on Maester 3, where the built-in tests ship in the module.")]
     [string]$IncludePublicTests = '',
 
@@ -430,6 +433,17 @@ PROCESS {
         $MaesterParameters.Remove($parameter)
     }
 
+    # The last run's results, which Maester 3 compares this run with ("Changes since last run" in the report).
+    $previousResultFiles = @()
+    if ($majorVersion -ge 3 -and $PreviousResultsPath) {
+        $previousResultFiles = @(Copy-MaesterPreviousResult -SourcePath $PreviousResultsPath -OutputFolder 'test-results')
+        if ($previousResultFiles.Count -gt 0) {
+            Write-Host "📈 Comparing with the previous run's results ($($previousResultFiles.Count) file(s))."
+        } else {
+            Write-Host "📈 The previous run's artifact had no test-results.json, so the report won't show changes since the last run."
+        }
+    }
+
     try {
         # Run Maester tests
         Write-Host "🕑 Start test execution $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')"
@@ -440,6 +454,11 @@ PROCESS {
         Write-Host "::error file=$($_.InvocationInfo.ScriptName),line=$($_.InvocationInfo.ScriptLineNumber),title=Maester exception::Failed to run Maester tests. Please check the parameters."
         exit $LASTEXITCODE
         return
+    }
+
+    # Keep the uploaded artifact to this run's results: the next run downloads it as its previous result.
+    foreach ($file in $previousResultFiles) {
+        Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue
     }
 
     if ($null -eq $results) {

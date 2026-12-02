@@ -224,3 +224,47 @@ function Test-MaesterUsesTestPath {
 
     $MajorVersion -lt 3 -or $IncludePrivateTests
 }
+
+function Copy-MaesterPreviousResult {
+    <#
+    .SYNOPSIS
+        Copies the results of the workflow's last run into the output folder, where Maester 3 looks for them.
+    .DESCRIPTION
+        Maester 3 compares a run with the newest TestResults-*.json file in its output folder for the same tenant
+        and shows the differences as "Changes since last run" in the report. The action names its results
+        test-results.json and starts every run in a clean workspace, so it downloads the last run's artifact and
+        copies each test-results.json in it (one per job of a matrix) to TestResults-previous-<n>.json.
+        Maester skips a file for another tenant, so a matrix over several tenants compares each with its own.
+
+        Returns the paths of the copied files, so they can be removed before the artifact is uploaded.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param (
+        # The folder the previous artifacts were downloaded to. Empty or missing: nothing is copied.
+        [Parameter(Mandatory = $true)]
+        [AllowEmptyString()]
+        [string]$SourcePath,
+
+        # The output folder of this run.
+        [Parameter(Mandatory = $true)]
+        [string]$OutputFolder
+    )
+
+    if ([string]::IsNullOrWhiteSpace($SourcePath) -or -not (Test-Path -LiteralPath $SourcePath -PathType Container)) {
+        return
+    }
+
+    $files = @(Get-ChildItem -LiteralPath $SourcePath -Filter 'test-results.json' -File -Recurse -ErrorAction SilentlyContinue |
+            Sort-Object -Property FullName)
+    if ($files.Count -eq 0) { return }
+
+    New-Item -Path $OutputFolder -ItemType Directory -Force | Out-Null
+    $index = 1
+    foreach ($file in $files) {
+        $destination = Join-Path -Path $OutputFolder -ChildPath "TestResults-previous-$index.json"
+        Copy-Item -LiteralPath $file.FullName -Destination $destination -Force
+        $destination
+        $index++
+    }
+}
