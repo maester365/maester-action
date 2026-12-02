@@ -38,10 +38,15 @@ async function findPreviousResultsRun({ github, context, core }) {
     );
 
     for (const run of earlier) {
-      const { data } = await github.rest.actions.listWorkflowRunArtifacts({ owner, repo, run_id: run.id, per_page: 100 });
-      const artifacts = data.artifacts.filter((a) => a.name.startsWith(ARTIFACT_PREFIX) && !a.expired);
+      const allArtifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {
+        owner,
+        repo,
+        run_id: run.id,
+        per_page: 100,
+      });
+      const artifacts = allArtifacts.filter((a) => a.name.startsWith(ARTIFACT_PREFIX) && !a.expired);
       if (artifacts.length > 0) {
-        core.info(`📈 Comparing with the results of run ${run.id} (${run.html_url}).`);
+        core.info(`📈 Comparing with the results of run ${run.id}.`);
         core.setOutput('run-id', String(run.id));
         core.setOutput('artifact-ids', artifacts.map((a) => a.id).join(','));
         return { runId: run.id, artifactIds: artifacts.map((a) => a.id) };
