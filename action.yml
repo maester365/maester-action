@@ -89,6 +89,10 @@ inputs:
     description: "Define whether the results are uploaded as Artifacts."
     required: false
     default: "true"
+  include_previous_results:
+    description: "Maester 3 only. Download the test results of this workflow's last run so the report shows the changes since then. Needs the 'actions: read' permission; without it the action adds a notice and runs without the comparison."
+    required: false
+    default: "true"
   artifact_upload_html:
     description: "Upload the self-contained HTML report as a separate artifact and add a link to it in the step summary. The artifact is uploaded with an HTML mime type so opening the link renders the report in the browser."
     required: false
@@ -181,6 +185,30 @@ runs:
         exit 1
       shell: bash
 
+    - name: 🔎 Find the previous Maester results
+      id: previous-run
+      if: ${{ inputs.include_previous_results == 'true' && inputs.maester_major_version != '2' }}
+      continue-on-error: true
+      uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 #v9.0.0
+      env:
+        MAESTER_ACTION_PATH: ${{ github.action_path }}
+      with:
+        script: |
+          const path = require('path');
+          const find = require(path.join(process.env.MAESTER_ACTION_PATH, 'script', 'Find-PreviousResultsRun.js'));
+          await find({ github, context, core });
+
+    - name: 📥 Download the previous Maester results
+      id: previous-download
+      if: ${{ steps.previous-run.outputs.artifact-ids != '' }}
+      continue-on-error: true
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 #v8.0.2
+      with:
+        artifact-ids: ${{ steps.previous-run.outputs.artifact-ids }}
+        run-id: ${{ steps.previous-run.outputs.run-id }}
+        github-token: ${{ github.token }}
+        path: ${{ runner.temp }}/maester-previous-results
+
     - name: 🔑 Sign in to Entra ID
       uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 #v3.1.0
       with:
@@ -196,6 +224,7 @@ runs:
           -TenantId '${{ inputs.tenant_id}}' `
           -ClientId '${{ inputs.client_id }}' `
           -Path '${{ github.workspace }}' `
+          -PreviousResultsPath '${{ steps.previous-download.outcome == 'success' && format('{0}/maester-previous-results', runner.temp) || '' }}' `
           -MaesterVersion '${{ inputs.maester_version }}' `
           -MaesterMajorVersion '${{ inputs.maester_major_version }}' `
           -IncludePublicTests '${{ inputs.include_public_tests }}' `
