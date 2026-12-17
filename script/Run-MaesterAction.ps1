@@ -356,14 +356,14 @@ PROCESS {
 
     # Check if test tags are provided
     if ( [string]::IsNullOrWhiteSpace($IncludeTags) -eq $false ) {
-        $TestTags = $IncludeTags -split ','
+        $TestTags = @(Split-MaesterInputList -Value $IncludeTags)
         $MaesterParameters.Add( 'Tag', $TestTags )
         Write-Host "📃 Including tests with tags: $TestTags"
     }
 
     # Check if exclude test tags are provided
     if ( [string]::IsNullOrWhiteSpace($ExcludeTags) -eq $false ) {
-        $ExcludeTestTags = $ExcludeTags -split ','
+        $ExcludeTestTags = @(Split-MaesterInputList -Value $ExcludeTags)
         $MaesterParameters.Add( 'ExcludeTag', $ExcludeTestTags )
         Write-Host "📃 Excluding tests with tags: $ExcludeTestTags"
     }
@@ -391,7 +391,7 @@ PROCESS {
         if ( [string]::IsNullOrWhiteSpace( $MailRecipients ) -eq $false ) {
             # Add mail parameters
             $MaesterParameters.Add( 'MailUserId', $MailUser )
-            $Recipients = $MailRecipients -split ','
+            $Recipients = @(Split-MaesterInputList -Value $MailRecipients)
             $MaesterParameters.Add( 'MailRecipient', $Recipients )
             $MaesterParameters.Add( 'MailTestResultsUri', $TestResultURI )
             Write-Host "📃 Mail notification configured"

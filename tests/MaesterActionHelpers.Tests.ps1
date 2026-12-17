@@ -90,6 +90,13 @@ Describe 'Split-MaesterInputList' {
     It 'returns nothing for an empty value' {
         Split-MaesterInputList -Value '' | Should -BeNullOrEmpty
     }
+    It 'trims mail recipients written with spaces after the commas (issue 62)' {
+        Split-MaesterInputList -Value 'a@contoso.com, b@contoso.com' | Should -Be @('a@contoso.com', 'b@contoso.com')
+    }
+    It 'is what Run-MaesterAction.ps1 uses for every comma-separated input (issue 62)' {
+        $script = Get-Content -Raw -Path "$PSScriptRoot/../script/Run-MaesterAction.ps1"
+        $script | Should -Not -Match "-split\s*','" -Because 'a bare -split keeps the spaces around each entry'
+    }
 }
 
 Describe 'Test-MaesterUsesTestPath' {
