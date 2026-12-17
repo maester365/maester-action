@@ -286,24 +286,36 @@ PROCESS {
     Connect-MgGraph -AccessToken $graphToken -NoWelcome
     Write-Host "✔️ Graph connected"
 
-    # Check if we need to connect to Exchange Online. Security & Compliance needs an Exchange Online connection too.
-    if ($IncludeExchange -or $IncludeSecurityCompliance) {
+    # Check if we need to connect to Exchange Online
+    if ($IncludeExchange) {
         Install-Module ExchangeOnlineManagement -Scope CurrentUser -Force
         Import-Module ExchangeOnlineManagement
 
         $outlookToken = Get-MtAccessTokenUsingCli -ResourceUrl 'https://outlook.office365.com'
         Connect-ExchangeOnline -AccessToken $outlookToken -AppId $ClientId -Organization $TenantId -ShowBanner:$false
-        if ($IncludeExchange) {
-            Write-Host "✔️ Exchange Online connected."
-        } else {
+        Write-Host "✔️ Exchange Online connected."
+    } elseif ($IncludeSecurityCompliance) {
+        # Security & Compliance needs an Exchange Online connection. Only Security & Compliance asked for it here,
+        # so a failure skips those tests instead of stopping the run.
+        try {
+            Install-Module ExchangeOnlineManagement -Scope CurrentUser -Force -ErrorAction Stop
+            Import-Module ExchangeOnlineManagement -ErrorAction Stop
+
+            $outlookToken = Get-MtAccessTokenUsingCli -ResourceUrl 'https://outlook.office365.com' -ErrorAction Stop
+            Connect-ExchangeOnline -AccessToken $outlookToken -AppId $ClientId -Organization $TenantId -ShowBanner:$false -ErrorAction Stop
             Write-Host "✔️ Exchange Online connected (needed for Security & Compliance)."
+        } catch {
+            $outlookToken = $null
+            Write-Host "::warning title=Exchange Online not connected::Security & Compliance needs Exchange Online, so its tests will be skipped. $($_.Exception.Message)"
         }
     } else {
         Write-Host '📃 Exchange Online tests will be skipped.'
     }
 
     # Check if we need to connect to Security & Compliance
-    if ($IncludeSecurityCompliance) {
+    if ($IncludeSecurityCompliance -and -not $outlookToken) {
+        Write-Host '📃 Security & Compliance tests will be skipped.'
+    } elseif ($IncludeSecurityCompliance) {
         $securityComplianceConnected = $false
         try {
             # App-only Connect-IPPSSession needs the primary .onmicrosoft.com domain as -Organization.
