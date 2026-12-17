@@ -139,3 +139,31 @@ Describe 'Copy-MaesterPreviousResult' {
         Copy-MaesterPreviousResult -SourcePath $source -OutputFolder $output | Should -BeNullOrEmpty
     }
 }
+
+Describe 'Get-MaesterInitialDomain' {
+    It 'returns the initial domain, not the default custom domain' {
+        $organization = @{
+            value = @(
+                @{
+                    verifiedDomains = @(
+                        @{ name = 'contoso.com'; isDefault = $true; isInitial = $false }
+                        @{ name = 'contoso.onmicrosoft.com'; isDefault = $false; isInitial = $true }
+                    )
+                }
+            )
+        }
+        Get-MaesterInitialDomain -Organization $organization | Should -Be 'contoso.onmicrosoft.com'
+    }
+    It 'reads a response converted from JSON' {
+        $organization = '{"value":[{"verifiedDomains":[{"name":"fabrikam.onmicrosoft.com","isInitial":true}]}]}' | ConvertFrom-Json
+        Get-MaesterInitialDomain -Organization $organization | Should -Be 'fabrikam.onmicrosoft.com'
+    }
+    It 'returns nothing when no domain is initial' {
+        $organization = @{ value = @(@{ verifiedDomains = @(@{ name = 'contoso.com'; isInitial = $false }) }) }
+        Get-MaesterInitialDomain -Organization $organization | Should -BeNullOrEmpty
+    }
+    It 'returns nothing for an empty response' {
+        Get-MaesterInitialDomain -Organization $null | Should -BeNullOrEmpty
+        Get-MaesterInitialDomain -Organization @{ value = @() } | Should -BeNullOrEmpty
+    }
+}

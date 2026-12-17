@@ -268,3 +268,39 @@ function Copy-MaesterPreviousResult {
         $index++
     }
 }
+
+function Get-MaesterInitialDomain {
+    <#
+    .SYNOPSIS
+        Returns the tenant's initial .onmicrosoft.com domain from a Microsoft Graph organization response.
+    .DESCRIPTION
+        Connect-IPPSSession needs the primary .onmicrosoft.com domain as -Organization for app-only
+        authentication. The default domain can be a custom domain, so use the initial one instead.
+        Pass the response of GET /v1.0/organization?$select=verifiedDomains (Directory.Read.All, which
+        Maester already needs). Returns nothing when no initial domain is listed.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param (
+        [Parameter(Mandatory = $true)]
+        [AllowNull()]
+        $Organization
+    )
+
+    if ($null -eq $Organization) { return }
+    $organizations = if ($Organization -is [System.Collections.IDictionary] -and $Organization.Contains('value')) {
+        $Organization['value']
+    } elseif ($Organization.PSObject.Properties['value']) {
+        $Organization.value
+    } else {
+        $Organization
+    }
+
+    foreach ($org in @($organizations)) {
+        foreach ($domain in @($org.verifiedDomains)) {
+            if ($domain -and $domain.isInitial -eq $true -and -not [string]::IsNullOrWhiteSpace($domain.name)) {
+                return [string]$domain.name
+            }
+        }
+    }
+}

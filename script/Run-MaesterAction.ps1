@@ -39,6 +39,9 @@
     [Parameter(Mandatory = $false, HelpMessage = 'Include Exchange Online tests')]
     [bool]$IncludeExchange = $true,
 
+    [Parameter(Mandatory = $false, HelpMessage = 'Include Security & Compliance tests. Also connects to Exchange Online, which Security & Compliance needs.')]
+    [bool]$IncludeSecurityCompliance = $false,
+
     [Parameter(Mandatory = $false, HelpMessage = 'Include Teams tests')]
     [bool]$IncludeTeams = $true,
 
@@ -283,16 +286,61 @@ PROCESS {
     Connect-MgGraph -AccessToken $graphToken -NoWelcome
     Write-Host "✔️ Graph connected"
 
-    # Check if we need to connect to Exchange Online
-    if ($IncludeExchange) {
+    # Check if we need to connect to Exchange Online. Security & Compliance needs an Exchange Online connection too.
+    if ($IncludeExchange -or $IncludeSecurityCompliance) {
         Install-Module ExchangeOnlineManagement -Scope CurrentUser -Force
         Import-Module ExchangeOnlineManagement
 
         $outlookToken = Get-MtAccessTokenUsingCli -ResourceUrl 'https://outlook.office365.com'
         Connect-ExchangeOnline -AccessToken $outlookToken -AppId $ClientId -Organization $TenantId -ShowBanner:$false
-        Write-Host "✔️ Exchange Online connected."
+        if ($IncludeExchange) {
+            Write-Host "✔️ Exchange Online connected."
+        } else {
+            Write-Host "✔️ Exchange Online connected (needed for Security & Compliance)."
+        }
     } else {
         Write-Host '📃 Exchange Online tests will be skipped.'
+    }
+
+    # Check if we need to connect to Security & Compliance
+    if ($IncludeSecurityCompliance) {
+        $securityComplianceConnected = $false
+        try {
+            # App-only Connect-IPPSSession needs the primary .onmicrosoft.com domain as -Organization.
+            # Directory.Read.All, which Maester already needs, covers this request.
+            $organization = Invoke-MgGraphRequest -Method GET -Uri 'https://graph.microsoft.com/v1.0/organization?$select=verifiedDomains' -ErrorAction Stop
+            $initialDomain = Get-MaesterInitialDomain -Organization $organization
+            if (-not $initialDomain) {
+                throw 'Could not find the tenant''s initial .onmicrosoft.com domain in Microsoft Graph.'
+            }
+
+            Connect-IPPSSession -AccessToken $outlookToken -AppId $ClientId -Organization $initialDomain -ShowBanner:$false -ErrorAction Stop
+            $securityComplianceConnected = $true
+            Write-Host "✔️ Security & Compliance connected."
+
+            # Without a Microsoft Entra role that covers Security & Compliance PowerShell, the session loads
+            # without cmdlets such as Get-ProtectionAlert and the ORCA tests error. Say so up front.
+            if (-not (Get-Command -Name Get-ProtectionAlert -ErrorAction SilentlyContinue)) {
+                Write-Host "::warning title=Security & Compliance role missing::Security & Compliance connected, but Get-ProtectionAlert is not available. Assign the Security Reader or Global Reader Entra role to the app registration's service principal, see https://maester.dev/docs/connect-maester/connect-maester-advanced"
+            }
+        } catch {
+            Write-Host "::warning title=Security & Compliance not connected::Security & Compliance tests will be skipped. $($_.Exception.Message)"
+        }
+
+        # Connect-IPPSSession also exports Get-AdminAuditLogConfig, and its copy reports the unified audit log as off.
+        # Maester 3 picks the Exchange Online copy itself; for Maester 2, restore it the way Connect-Maester does.
+        if ($securityComplianceConnected) {
+            try {
+                Remove-Item -Path 'Function:\Get-AdminAuditLogConfig' -Force -ErrorAction SilentlyContinue
+                Get-ConnectionInformation | Where-Object { $_.IsEopSession -ne $true -and $_.State -eq 'Connected' } |
+                    Select-Object -ExpandProperty ModuleName |
+                    Import-Module -Function 'Get-AdminAuditLogConfig' > $null
+            } catch {
+                Write-Host "::warning title=Get-AdminAuditLogConfig::Failed to restore the Exchange Online Get-AdminAuditLogConfig: $($_.Exception.Message)"
+            }
+        }
+    } else {
+        Write-Host '📃 Security & Compliance tests will be skipped.'
     }
 
     # Check if we need to connect to Teams

@@ -12,7 +12,7 @@ Check out the [Maester documentation](https://maester.dev/) for more information
 ## 🚀 Features
 
 - Run public and private tests for Microsoft 365 security configurations.
-- Supports **Exchange Online** and **Teams** tests.
+- Supports **Exchange Online**, **Security & Compliance** and **Teams** tests.
 - Customizable test runs with include/exclude tags.
 - Detailed test results with optional email and Teams notifications.
 - Uploads test results as GitHub Action artifacts.
@@ -28,6 +28,7 @@ Check out the [Maester documentation](https://maester.dev/) for more information
 | `include_public_tests`        | Maester 2 only. Install public tests from module. Empty means `true`. No effect on Maester 3 (use `skip_builtin_tests`). | ❌       | (empty, `true`)             |
 | `include_private_tests`       | Check out the current repository. Maester 2: run the private tests in it. Maester 3: use its `maester-config.json` and custom tests, if there are any; set to `false` when the repository only holds the workflow file. | ❌       | `true`                      |
 | `include_exchange`            | Include Exchange Online tests in the test run.                                                 | ❌       | `false`                     |
+| `include_security_compliance` | Include Security & Compliance tests (ORCA, CISA and others). Also connects to Exchange Online. Needs the Security Reader or Global Reader Entra role, see [Security & Compliance](#security--compliance). | ❌       | `false`                     |
 | `include_teams`               | Include Teams tests in the test run.                                                           | ❌       | `true`                      |
 | `include_longrunning_tests`   | Include long running tests.                                                                    | ❌       | `false`                     |
 | `include_preview_tests`       | Include preview tests.                                                                         | ❌       | `false`                     |
@@ -112,6 +113,7 @@ jobs:
           # Leave this out (default 'true') if the repository has a maester-config.json or custom tests.
           include_private_tests: false
           include_exchange: false
+          include_security_compliance: false
           include_teams: false
           # 'latest' (newest 3.x release), 'preview', or an exact 3.x version
           # check out https://www.powershellgallery.com/packages/Maester/
@@ -129,6 +131,25 @@ jobs:
           echo "Failed tests: ${{ steps.maester.outputs.tests_failed }}"
           echo "Skipped tests: ${{ steps.maester.outputs.tests_skipped }}"
 ```
+
+## Security & Compliance
+
+Set `include_security_compliance: true` to run the tests that read Security & Compliance PowerShell, such as
+the ORCA tests and some CISA tests. Without it, those tests are skipped with "Not connected to Security & Compliance".
+The action connects to Exchange Online as well, because Security & Compliance needs it.
+
+The app registration needs two things besides the Microsoft Graph permissions:
+
+- The `Exchange.ManageAsApp` application permission (under **Office 365 Exchange Online**), the same one the
+  Exchange Online tests need.
+- The **Security Reader** or **Global Reader** Microsoft Entra role, assigned to the app registration's enterprise
+  application (service principal). An Exchange Online role group such as View-Only Configuration is not enough:
+  Security & Compliance PowerShell then connects without cmdlets such as `Get-ProtectionAlert`, and the action
+  writes a warning.
+
+See [Connect Maester (advanced)](https://maester.dev/docs/connect-maester/connect-maester-advanced) for the steps.
+If the connection fails, the action writes a warning and the Security & Compliance tests are skipped; the rest of
+the run goes ahead.
 
 ## Upgrading to Maester 3.0
 
